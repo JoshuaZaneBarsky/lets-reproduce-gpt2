@@ -1,0 +1,63 @@
+This is the flow chart for the vanilla gpt2 implementation.
+
+User Input: "Hello, I'm a language model,"
+            │
+            ▼
+[Tokenizer (tiktoken.encode)]  →  Token IDs (e.g., [15496, 11, 314, ...])
+            │
+            ▼
+[Embedding Layer]
+  ├─ Token Embeddings: wte(token_ids) [note: vector that represents meaning i.e. [1.0, 2.0, 3.0]]
+  └─ Positional Embeddings: wpe(positions) [note: vector that represents sentence positon i.e. [4.0, 5.0, 6.0]]
+            │
+            ▼
+[Add token embeddings + position embeddings] → `x` (shape: [B, T, C] note: or [#sequences, #tokens per sequence, #dim per token])
+            │
+            ▼
+[Transformer Blocks] (12 total by default)
+    └── For each Block:
+         1. LayerNorm (ln_1) [note: statistical normalization]
+         2. Causal Self-Attention [note: like looking in the rear view mirror while driving]
+            ├─ Linear projection: q, k, v from input [note: query, key, value (question, tag, info) of the previous word being looked at]
+            ├─ Reshape/split into heads [note: splits for parallel computation i.e. [B, n_heads, T, C/n_heads]]
+            ├─ Scaled dot-product attention [note: Creates the attention score matrix]
+            ├─ Masked attention using lower-triangular matrix [note: gets the lower triangle of the attention score matrix]
+            ├─ Softmax to get attention weights [note: gets the soft max of the lower triangle attention score matrix]
+            └─ Weighted sum over v [note: multiply each token by their respective probability in the triangle]
+         3. Add & Residual connection [note: output = attention_output + input]
+         4. LayerNorm (ln_2) [note: statistical normalization]
+         5. MLP
+            ├─ Linear -> GELU -> Linear
+         6. Add & Residual connection
+            │
+            ▼
+     Output: `x` → updated hidden states
+            │
+            ▼
+[Final LayerNorm: ln_f(x)]
+            │
+            ▼
+[Language Modeling Head: lm_head(x)]
+    └─ Linear layer projects from hidden dim to vocab size
+            │
+            ▼
+[Logits] (shape: [B, T, vocab_size])
+    └─ One logit vector per token position
+            │
+            ▼
+[Select last time-step logits: logits[:, -1, :]]
+            │
+            ▼
+[Softmax] → Probabilities for next token
+            │
+            ▼
+[Top-k Sampling (multinomial)]
+            │
+            ▼
+[Append sampled token to input sequence]
+            │
+            ▼
+[Repeat until max length reached]
+            │
+            ▼
+[Decode token IDs] → Final generated text
